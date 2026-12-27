@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I Love You Text Mosaic</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #02050d;
+    color: #dbeafe;
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  .controls {
+    position: fixed;
+    top: 14px;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    background: rgba(8, 15, 32, 0.85);
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    padding: 10px 16px;
+    border-radius: 10px;
+    backdrop-filter: blur(8px);
+  }
+  .btn, label.btn {
+    background: #1d4ed8;
+    color: #fff;
+    padding: 7px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+  }
+  .btn:hover { background: #2563eb; }
+  input[type="file"] { display: none; }
+  .slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #93c5fd;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    object-fit: contain;
+    filter: drop-shadow(0 0 6px rgba(96, 165, 250, 0.55));
+  }
+  video, img#srcImg { display: none; }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <label class="btn" for="fileInput">Choose Photo / Video</label>
+  <input type="file" id="fileInput" accept="image/*,video/*">
+  <div class="slider-wrap">
+    Zoom
+    <input type="range" id="zoomRange" min="1" max="3.5" step="0.05" value="1">
+  </div>
+  <div class="slider-wrap">
+    Density
+    <input type="range" id="densityRange" min="6" max="16" step="1" value="9">
+  </div>
+  <button class="btn" id="autoZoomBtn">Auto Zoom: ON</button>
+</div>
+
+<canvas id="out"></canvas>
+<canvas id="sample" style="display:none;"></canvas>
+<video id="srcVid" loop muted playsinline></video>
+<img id="srcImg" alt="">
+
+<script>
+const phrases = [
+  "I love you", "Te amo", "Je t'aime", "Ich liebe dich",
+  "Ti amo", "Eu te amo", "Aishiteru", "Saranghae",
+  "Main tumse pyaar karta hoon", "Rakastan sinua",
+  "Seni seviyorum", "Nakupenda", "Jeg elsker dig",
+  "Ik hou van jou", "Aloha au ia 'oe"
+];
+
+const out = document.getElementById('out');
+const ctx = out.getContext('2d');
+const sample = document.getElementById('sample');
+const sctx = sample.getContext('2d', { willReadFrequently: true });
+const fileInput = document.getElementById('fileInput');
+const srcVid = document.getElementById('srcVid');
+const srcImg = document.getElementById('srcImg');
+const zoomRange = document.getElementById('zoomRange');
+const densityRange = document.getElementById('densityRange');
+const autoZoomBtn = document.getElementById('autoZoomBtn');
+
+let mode = null; // 'image' or 'video'
+let autoZoom = true;
+let t = 0;
+
+function resize() {
+  out.width = window.innerWidth;
+  out.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+autoZoomBtn.addEventListener('click', () => {
+  autoZoom = !autoZoom;
+  autoZoomBtn.textContent = `Auto Zoom: ${autoZoom ? 'ON' : 'OFF'}`;
+});
+
+fileInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  if (file.type.startsWith('video/')) {
+    mode = 'video';
+    srcVid.src = url;
+    srcVid.play();
+  } else {
+    mode = 'image';
+    srcVid.pause();
+    srcImg.src = url;
+  }
+});
+
+function drawFrame() {
+  ctx.fillStyle = '#02050d';
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  const source = mode === 'video' ? srcVid : (mode === 'image' && srcImg.complete ? srcImg : null);
+  if (!source) {
+    ctx.fillStyle = '#93c5fd';
+    ctx.font = 'bold 28px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('Click "Choose Photo / Video" to start', out.width / 2, out.height / 2);
+    requestAnimationFrame(drawFrame);
+    return;
+  }
+
+  const sw = mode === 'video' ? srcVid.videoWidth : srcImg.naturalWidth;
+  const sh = mode === 'video' ? srcVid.videoHeight : srcImg.naturalHeight;
+  if (!sw || !sh) {
+    requestAnimationFrame(drawFrame);
+    return;
+  }
+
+  const cell = parseInt(densityRange.value, 10);
+  const scale = autoZoom ? (1 + 0.35 * (0.5 - 0.5 * Math.cos(t))) : parseFloat(zoomRange.value);
+  t += 0.015;
+
+  const cols = Math.floor(out.width / (cell * 0.62));
+  const rows = Math.floor(out.height / cell);
+
+  sample.width = cols;
+  sample.height = rows;
+
+  // Center-crop with zoom
+  const aspectOut = out.width / out.height;
+  const aspectSrc = sw / sh;
+  let cw = sw, ch = sh;
+  if (aspectSrc > aspectOut) cw = sh * aspectOut;
+  else ch = sw / aspectOut;
+  cw /= scale;
+  ch /= scale;
+  const sx = (sw - cw) / 2;
+  const sy = (sh - ch) / 2;
+
+  sctx.drawImage(source, sx, sy, cw, ch, 0, 0, cols, rows);
+  const data = sctx.getImageData(0, 0, cols, rows).data;
+
+  ctx.font = `700 ${cell}px "Courier New", monospace`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  for (let r = 0; r < rows; r++) {
+    const line = phrases[r % phrases.length] + ' ';
+    for (let c = 0; c < cols; c++) {
+      const idx = (r * cols + c) * 4;
+      const lum = (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
+      if (lum < 0.14) continue;
+
+      const chText = line[(c + r * 3) % line.length];
+      const alpha = Math.min(1, lum * 1.15);
+      const blue = Math.min(255, Math.floor(170 + lum * 85));
+      const green = Math.min(255, Math.floor(110 + lum * 140));
+      const red = Math.min(255, Math.floor(60 + lum * 185));
+
+      ctx.fillStyle = `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(2)})`;
+      ctx.fillText(chText, c * cell * 0.62, r * cell);
+    }
+  }
+
+  requestAnimationFrame(drawFrame);
+}
+
+drawFrame();
+</script>
+</body>
+</html>
