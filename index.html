@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>I Love You Text Mosaic</title>
+<title>Sonali Text Mosaic</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -53,7 +53,6 @@
     display: block;
     width: 100vw;
     height: 100vh;
-    object-fit: contain;
     filter: drop-shadow(0 0 6px rgba(96, 165, 250, 0.55));
   }
   video, img#srcImg { display: none; }
@@ -66,13 +65,13 @@
   <input type="file" id="fileInput" accept="image/*,video/*">
   <div class="slider-wrap">
     Zoom
-    <input type="range" id="zoomRange" min="1" max="3.5" step="0.05" value="1">
+    <input type="range" id="zoomRange" min="0.5" max="3" step="0.05" value="1">
   </div>
   <div class="slider-wrap">
     Density
     <input type="range" id="densityRange" min="6" max="16" step="1" value="9">
   </div>
-  <button class="btn" id="autoZoomBtn">Auto Zoom: ON</button>
+  <button class="btn" id="autoZoomBtn">Auto Zoom: OFF</button>
 </div>
 
 <canvas id="out"></canvas>
@@ -81,13 +80,7 @@
 <img id="srcImg" alt="">
 
 <script>
-const phrases = [
-  "I love you", "Te amo", "Je t'aime", "Ich liebe dich",
-  "Ti amo", "Eu te amo", "Aishiteru", "Saranghae",
-  "Main tumse pyaar karta hoon", "Rakastan sinua",
-  "Seni seviyorum", "Nakupenda", "Jeg elsker dig",
-  "Ik hou van jou", "Aloha au ia 'oe"
-];
+const phrases = ["Sonali"];
 
 const out = document.getElementById('out');
 const ctx = out.getContext('2d');
@@ -101,7 +94,7 @@ const densityRange = document.getElementById('densityRange');
 const autoZoomBtn = document.getElementById('autoZoomBtn');
 
 let mode = null; // 'image' or 'video'
-let autoZoom = true;
+let autoZoom = false;
 let t = 0;
 
 function resize() {
@@ -153,7 +146,7 @@ function drawFrame() {
   }
 
   const cell = parseInt(densityRange.value, 10);
-  const scale = autoZoom ? (1 + 0.35 * (0.5 - 0.5 * Math.cos(t))) : parseFloat(zoomRange.value);
+  const scale = autoZoom ? (1 + 0.25 * (0.5 - 0.5 * Math.cos(t))) : parseFloat(zoomRange.value);
   t += 0.015;
 
   const cols = Math.floor(out.width / (cell * 0.62));
@@ -162,18 +155,25 @@ function drawFrame() {
   sample.width = cols;
   sample.height = rows;
 
-  // Center-crop with zoom
+  // Clear sample canvas so empty borders stay dark
+  sctx.fillStyle = '#000000';
+  sctx.fillRect(0, 0, cols, rows);
+
+  // Fit entire image inside the screen (contain) instead of cropping
   const aspectOut = out.width / out.height;
   const aspectSrc = sw / sh;
-  let cw = sw, ch = sh;
-  if (aspectSrc > aspectOut) cw = sh * aspectOut;
-  else ch = sw / aspectOut;
-  cw /= scale;
-  ch /= scale;
-  const sx = (sw - cw) / 2;
-  const sy = (sh - ch) / 2;
+  let dw, dh;
+  if (aspectSrc > aspectOut) {
+    dw = cols * scale;
+    dh = (cols * (aspectOut / aspectSrc)) * scale;
+  } else {
+    dh = rows * scale;
+    dw = (rows * (aspectSrc / aspectOut)) * scale;
+  }
+  const dx = (cols - dw) / 2;
+  const dy = (rows - dh) / 2;
 
-  sctx.drawImage(source, sx, sy, cw, ch, 0, 0, cols, rows);
+  sctx.drawImage(source, 0, 0, sw, sh, dx, dy, dw, dh);
   const data = sctx.getImageData(0, 0, cols, rows).data;
 
   ctx.font = `700 ${cell}px "Courier New", monospace`;
@@ -187,7 +187,7 @@ function drawFrame() {
       const lum = (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
       if (lum < 0.14) continue;
 
-      const chText = line[(c + r * 3) % line.length];
+      const chText = line[(c + r * 2) % line.length];
       const alpha = Math.min(1, lum * 1.15);
       const blue = Math.min(255, Math.floor(170 + lum * 85));
       const green = Math.min(255, Math.floor(110 + lum * 140));
